@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-08T07:07:28.378285+00:00",
+  "updated_at": "2026-12-08T12:55:40.147204+00:00",
   "current_calibration_state": {
     "id": 350,
     "updated_at": "2026-12-08T03:00:35.573223+00:00",
@@ -63,10 +63,10 @@
         "rows": 264
       },
       "price_snapshots": {
-        "rows": 96
+        "rows": 97
       },
       "factor_snapshots": {
-        "rows": 96
+        "rows": 97
       }
     },
     "change_delta": {
