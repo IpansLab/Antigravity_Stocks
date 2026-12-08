@@ -1,26 +1,26 @@
 {
-  "updated_at": "2026-12-05T10:20:21.562098+00:00",
+  "updated_at": "2026-12-08T03:00:37.276584+00:00",
   "current_calibration_state": {
-    "id": 349,
-    "updated_at": "2026-12-04T21:30:32.196405+00:00",
+    "id": 350,
+    "updated_at": "2026-12-08T03:00:35.573223+00:00",
     "step_type": "LIVE_ERROR_FINE_TUNE",
     "bias_drift": -0.0035,
     "vol_multiplier": 0.8435,
     "learning_rate": 0.045,
-    "rolling_mae": 6.78,
-    "rolling_mape": 4.14,
-    "directional_accuracy": 55.5,
-    "baseline_mae": 6.96,
-    "samples_evaluated": 2500,
-    "notes": "Causal live fine-tune (2 newly resolved predictions, residual -7.25%): updated weights & bounded drift bias (-0.350%).",
+    "rolling_mae": 6.79,
+    "rolling_mape": 4.21,
+    "directional_accuracy": 56.2,
+    "baseline_mae": 7.06,
+    "samples_evaluated": 2502,
+    "notes": "Causal live fine-tune (2 newly resolved predictions, residual -4.60%): updated weights & bounded drift bias (-0.350%).",
     "q68_conformal": 0.9482,
     "q95_conformal": 1.9554,
     "weights": {
-      "whale_institutional": 0.421,
-      "overnight_premarket": 0.1766,
-      "sector_peers": 0.0791,
-      "macro_regime": 0.2031,
-      "technical_sentiment": 0.1202
+      "whale_institutional": 0.4103,
+      "overnight_premarket": 0.1808,
+      "sector_peers": 0.0924,
+      "macro_regime": 0.2011,
+      "technical_sentiment": 0.1155
     }
   },
   "database_status": {
@@ -31,57 +31,57 @@
     "history_window": "5Y (5-Year Walk-Forward Run \u00b7 2021\u20132026)",
     "date_range": {
       "start": "2021-11-08",
-      "end": "2026-12-04",
-      "trading_days": 1274,
+      "end": "2026-12-07",
+      "trading_days": 1275,
       "min_close_price": 11.23,
       "max_close_price": 239.24
     },
     "table_counts": {
       "historical_daily_prices": {
-        "rows": 1274,
+        "rows": 1275,
         "start_date": "2021-11-08",
-        "end_date": "2026-12-04"
-      },
-      "predictions": {
-        "rows": 2507,
-        "backtest_5y_rows": 2460,
-        "live_rows": 47,
-        "resolved_rows": 2505,
-        "calibrated_rows": 2505,
-        "start_date": "2021-12-14",
         "end_date": "2026-12-07"
       },
+      "predictions": {
+        "rows": 2509,
+        "backtest_5y_rows": 2460,
+        "live_rows": 49,
+        "resolved_rows": 2507,
+        "calibrated_rows": 2507,
+        "start_date": "2021-12-14",
+        "end_date": "2026-12-08"
+      },
       "model_calibration_state": {
-        "rows": 190,
+        "rows": 191,
         "latest_step_type": "LIVE_ERROR_FINE_TUNE",
-        "samples_evaluated": 2500
+        "samples_evaluated": 2502
       },
       "backtest_runs_audit": {
         "rows": 2
       },
       "whale_events": {
-        "rows": 261
+        "rows": 263
       },
       "price_snapshots": {
-        "rows": 94
+        "rows": 95
       },
       "factor_snapshots": {
-        "rows": 94
+        "rows": 95
       }
     },
     "change_delta": {
       "prev_history_window": "1Y Fetch / 40-Day Backtest (2026-09-11 to 2026-11-06)",
-      "new_history_window": "5Y Full Walk-Forward (2021-11-08 to 2026-12-04)",
+      "new_history_window": "5Y Full Walk-Forward (2021-11-08 to 2026-12-07)",
       "prev_daily_bars_stored": 0,
-      "new_daily_bars_stored": 1274,
+      "new_daily_bars_stored": 1275,
       "prev_predictions_count": 90,
-      "new_predictions_count": 2507,
-      "predictions_added": 2417,
+      "new_predictions_count": 2509,
+      "predictions_added": 2419,
       "prev_calibration_count": 13,
-      "new_calibration_count": 190,
-      "calibration_checkpoints_added": 177,
+      "new_calibration_count": 191,
+      "calibration_checkpoints_added": 178,
       "prev_samples_evaluated": 89,
-      "new_samples_evaluated": 2500,
+      "new_samples_evaluated": 2502,
       "prev_db_size_kb": 112.0,
       "new_db_size_kb": 1688.0
     },
@@ -226,29 +226,6 @@
         "sector_peers": 0.2,
         "macro_regime": 0.12,
         "technical_sentiment": 0.15
-      }
-    },
-    {
-      "id": 185,
-      "updated_at": "2022-06-28T00:00:00-04:00",
-      "step_type": "WARM_START_WALK_FORWARD",
-      "bias_drift": -0.001293,
-      "vol_multiplier": 1.288,
-      "learning_rate": 0.045,
-      "rolling_mae": 0.66,
-      "rolling_mape": 4.04,
-      "directional_accuracy": 46.7,
-      "baseline_mae": 0.6,
-      "samples_evaluated": 272,
-      "notes": "5Y walk-forward through 2022-06-29: 30D MAE $0.66 (vs RW baseline $0.60), 5Y OOS MAPE 3.65%, Hit Rate 46.7%.",
-      "q68_conformal": 1.0816,
-      "q95_conformal": 1.9893,
-      "weights": {
-        "whale_institutional": 0.3292,
-        "overnight_premarket": 0.2322,
-        "sector_peers": 0.1664,
-        "macro_regime": 0.1255,
-        "technical_sentiment": 0.1467
       }
     },
     {
@@ -4022,23 +3999,32 @@
         "macro_regime": 0.2031,
         "technical_sentiment": 0.1202
       }
+    },
+    {
+      "id": 350,
+      "updated_at": "2026-12-08T03:00:35.573223+00:00",
+      "step_type": "LIVE_ERROR_FINE_TUNE",
+      "bias_drift": -0.0035,
+      "vol_multiplier": 0.8435,
+      "learning_rate": 0.045,
+      "rolling_mae": 6.79,
+      "rolling_mape": 4.21,
+      "directional_accuracy": 56.2,
+      "baseline_mae": 7.06,
+      "samples_evaluated": 2502,
+      "notes": "Causal live fine-tune (2 newly resolved predictions, residual -4.60%): updated weights & bounded drift bias (-0.350%).",
+      "q68_conformal": 0.9482,
+      "q95_conformal": 1.9554,
+      "weights": {
+        "whale_institutional": 0.4103,
+        "overnight_premarket": 0.1808,
+        "sector_peers": 0.0924,
+        "macro_regime": 0.2011,
+        "technical_sentiment": 0.1155
+      }
     }
   ],
   "recent_predictions_vs_actuals": [
-    {
-      "date": "2026-09-14",
-      "horizon": "DAILY_CLOSE",
-      "base_price": 218.29,
-      "predicted_price": 218.19,
-      "actual_price": 210.96,
-      "low_68": 212.69,
-      "high_68": 223.82,
-      "low_95": 205.57,
-      "high_95": 231.58,
-      "abs_error": 7.23,
-      "pct_error": 3.43,
-      "direction_correct": true
-    },
     {
       "date": "2026-09-15",
       "horizon": "DAILY_CLOSE",
@@ -4863,6 +4849,20 @@
       "high_95": 166.68,
       "abs_error": 10.92,
       "pct_error": 7.87,
+      "direction_correct": true
+    },
+    {
+      "date": "2026-12-07",
+      "horizon": "DAILY_CLOSE",
+      "base_price": 138.81,
+      "predicted_price": 137.25,
+      "actual_price": 130.87,
+      "low_68": 130.3,
+      "high_68": 144.58,
+      "low_95": 123.3,
+      "high_95": 152.78,
+      "abs_error": 6.38,
+      "pct_error": 4.88,
       "direction_correct": true
     }
   ]
