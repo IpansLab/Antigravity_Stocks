@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-10T04:14:51.329484+00:00",
+  "updated_at": "2026-12-10T09:37:14.710017+00:00",
   "current_calibration_state": {
     "id": 352,
     "updated_at": "2026-12-10T04:14:50.277923+00:00",
@@ -60,13 +60,13 @@
         "rows": 2
       },
       "whale_events": {
-        "rows": 273
+        "rows": 275
       },
       "price_snapshots": {
-        "rows": 101
+        "rows": 102
       },
       "factor_snapshots": {
-        "rows": 101
+        "rows": 102
       }
     },
     "change_delta": {
