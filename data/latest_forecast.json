@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-12T06:35:39.959870+00:00",
+  "generated_at": "2026-12-12T11:06:25.115006+00:00",
   "symbol": "NVDA",
   "current_price": 127.53,
   "active_session": "WEEKEND_OVERNIGHT",
   "regular_change_pct": 1.56,
   "extended_change_pct": 0.0,
-  "composite_score": 0.0983,
-  "composite_label": "NEUTRAL / BALANCED",
+  "composite_score": 0.1063,
+  "composite_label": "MODERATE BULLISH",
   "factor_scores": {
     "whale_institutional": -0.0557,
     "overnight_premarket": 0.3466,
     "sector_peers": 0.4969,
     "macro_regime": 0.1859,
-    "technical_sentiment": -0.1834
+    "technical_sentiment": -0.1134
   },
   "short_term_horizons": {
     "overnight": {
@@ -24,7 +24,7 @@
       "predicted_return_pct": 0.1,
       "direction": "BULLISH",
       "low_68": 125.16,
-      "high_68": 130.2,
+      "high_68": 130.21,
       "low_95": 122.56,
       "high_95": 132.97,
       "driver_summary": "Driven by post-market whale flow, NQ=F futures, and TSMC Asian session lead."
@@ -47,24 +47,24 @@
       "title": "Full Session Close (16:00 ET)",
       "horizon_type": "DAILY_CLOSE",
       "base_price": 127.53,
-      "predicted_price": 127.62,
-      "predicted_change_dollars": 0.09,
-      "predicted_return_pct": 0.07,
+      "predicted_price": 127.65,
+      "predicted_change_dollars": 0.12,
+      "predicted_return_pct": 0.09,
       "direction": "BULLISH",
-      "low_68": 121.16,
-      "high_68": 134.43,
-      "low_95": 114.65,
-      "high_95": 142.07,
+      "low_68": 121.18,
+      "high_68": 134.46,
+      "low_95": 114.67,
+      "high_95": 142.09,
       "driver_summary": "Driven by full 5-factor calibrated composite score + intraday institutional VWAP flow."
     }
   },
   "one_week_forecast": {
     "horizon_trading_days": 5,
-    "end_of_week_target": 127.78,
-    "expected_weekly_return_pct": 0.19,
-    "expected_weekly_high": 140.32,
-    "expected_weekly_low": 116.27,
-    "weekly_bullish_probability_pct": 50.7,
+    "end_of_week_target": 127.84,
+    "expected_weekly_return_pct": 0.24,
+    "expected_weekly_high": 140.37,
+    "expected_weekly_low": 116.32,
+    "weekly_bullish_probability_pct": 50.9,
     "trend_regime": "RANGE-BOUND / VOLATILITY DIGESTION",
     "timeline": [
       {
@@ -98,117 +98,117 @@
         "label": "D1 Close (Mon Dec 14)",
         "date": "2026-12-14",
         "session": "DAILY_CLOSE",
-        "median": 127.62,
-        "mean": 127.68,
-        "low_68": 121.31,
-        "high_68": 134.04,
-        "low_90": 117.48,
-        "high_90": 138.48,
-        "return_pct": 0.07
+        "median": 127.65,
+        "mean": 127.7,
+        "low_68": 121.33,
+        "high_68": 134.07,
+        "low_90": 117.51,
+        "high_90": 138.5,
+        "return_pct": 0.09
       },
       {
         "step": 3,
         "label": "D2 Open (Tue Dec 15)",
         "date": "2026-12-15",
         "session": "MARKET_OPEN",
-        "median": 127.3,
-        "mean": 127.74,
-        "low_68": 120.59,
-        "high_68": 134.87,
-        "low_90": 115.79,
-        "high_90": 140.37,
-        "return_pct": -0.18
+        "median": 127.32,
+        "mean": 127.76,
+        "low_68": 120.62,
+        "high_68": 134.89,
+        "low_90": 115.81,
+        "high_90": 140.4,
+        "return_pct": -0.16
       },
       {
         "step": 4,
         "label": "D2 Close (Tue Dec 15)",
         "date": "2026-12-15",
         "session": "DAILY_CLOSE",
-        "median": 127.63,
-        "mean": 127.87,
-        "low_68": 119.12,
-        "high_68": 136.77,
-        "low_90": 113.7,
-        "high_90": 142.81,
-        "return_pct": 0.07
+        "median": 127.66,
+        "mean": 127.91,
+        "low_68": 119.15,
+        "high_68": 136.81,
+        "low_90": 113.73,
+        "high_90": 142.85,
+        "return_pct": 0.1
       },
       {
         "step": 5,
         "label": "D3 Open (Wed Dec 16)",
         "date": "2026-12-16",
         "session": "MARKET_OPEN",
-        "median": 127.89,
-        "mean": 127.98,
-        "low_68": 118.51,
-        "high_68": 137.24,
-        "low_90": 112.67,
-        "high_90": 143.97,
-        "return_pct": 0.28
+        "median": 127.93,
+        "mean": 128.02,
+        "low_68": 118.55,
+        "high_68": 137.29,
+        "low_90": 112.7,
+        "high_90": 144.02,
+        "return_pct": 0.31
       },
       {
         "step": 6,
         "label": "D3 Close (Wed Dec 16)",
         "date": "2026-12-16",
         "session": "DAILY_CLOSE",
-        "median": 127.59,
-        "mean": 128.05,
-        "low_68": 117.64,
-        "high_68": 138.42,
-        "low_90": 111.02,
-        "high_90": 146.02,
-        "return_pct": 0.04
+        "median": 127.63,
+        "mean": 128.1,
+        "low_68": 117.69,
+        "high_68": 138.47,
+        "low_90": 111.06,
+        "high_90": 146.07,
+        "return_pct": 0.08
       },
       {
         "step": 7,
         "label": "D4 Open (Thu Dec 17)",
         "date": "2026-12-17",
         "session": "MARKET_OPEN",
-        "median": 127.88,
-        "mean": 128.06,
-        "low_68": 117.25,
-        "high_68": 139.0,
-        "low_90": 110.41,
-        "high_90": 146.2,
-        "return_pct": 0.27
+        "median": 127.93,
+        "mean": 128.11,
+        "low_68": 117.3,
+        "high_68": 139.05,
+        "low_90": 110.45,
+        "high_90": 146.26,
+        "return_pct": 0.31
       },
       {
         "step": 8,
         "label": "D4 Close (Thu Dec 17)",
         "date": "2026-12-17",
         "session": "DAILY_CLOSE",
-        "median": 127.77,
-        "mean": 128.14,
-        "low_68": 116.35,
-        "high_68": 139.81,
-        "low_90": 109.29,
-        "high_90": 149.04,
-        "return_pct": 0.19
+        "median": 127.83,
+        "mean": 128.2,
+        "low_68": 116.4,
+        "high_68": 139.87,
+        "low_90": 109.34,
+        "high_90": 149.1,
+        "return_pct": 0.23
       },
       {
         "step": 9,
         "label": "D5 Open (Fri Dec 18)",
         "date": "2026-12-18",
         "session": "MARKET_OPEN",
-        "median": 127.51,
-        "mean": 128.24,
-        "low_68": 116.05,
-        "high_68": 140.47,
-        "low_90": 109.33,
-        "high_90": 149.17,
-        "return_pct": -0.01
+        "median": 127.57,
+        "mean": 128.3,
+        "low_68": 116.11,
+        "high_68": 140.53,
+        "low_90": 109.38,
+        "high_90": 149.24,
+        "return_pct": 0.03
       },
       {
         "step": 10,
         "label": "D5 Close (Fri Dec 18)",
         "date": "2026-12-18",
         "session": "DAILY_CLOSE",
-        "median": 127.78,
-        "mean": 128.36,
-        "low_68": 115.75,
-        "high_68": 140.65,
-        "low_90": 108.01,
-        "high_90": 150.86,
-        "return_pct": 0.19
+        "median": 127.84,
+        "mean": 128.43,
+        "low_68": 115.81,
+        "high_68": 140.72,
+        "low_90": 108.07,
+        "high_90": 150.93,
+        "return_pct": 0.24
       }
     ],
     "daily_cards": [
@@ -217,55 +217,55 @@
         "date": "2026-12-14",
         "day_label": "Mon Dec 14",
         "predicted_open": 127.82,
-        "predicted_close": 127.62,
-        "expected_low_68": 121.31,
-        "expected_high_68": 134.04,
-        "cumulative_return_pct": 0.07,
-        "bullish_prob_pct": 50.5
+        "predicted_close": 127.65,
+        "expected_low_68": 121.33,
+        "expected_high_68": 134.07,
+        "cumulative_return_pct": 0.09,
+        "bullish_prob_pct": 50.6
       },
       {
         "day_number": 2,
         "date": "2026-12-15",
         "day_label": "Tue Dec 15",
-        "predicted_open": 127.3,
-        "predicted_close": 127.63,
-        "expected_low_68": 119.12,
-        "expected_high_68": 136.77,
-        "cumulative_return_pct": 0.07,
-        "bullish_prob_pct": 50.4
+        "predicted_open": 127.32,
+        "predicted_close": 127.66,
+        "expected_low_68": 119.15,
+        "expected_high_68": 136.81,
+        "cumulative_return_pct": 0.1,
+        "bullish_prob_pct": 50.5
       },
       {
         "day_number": 3,
         "date": "2026-12-16",
         "day_label": "Wed Dec 16",
-        "predicted_open": 127.89,
-        "predicted_close": 127.59,
-        "expected_low_68": 117.64,
-        "expected_high_68": 138.42,
-        "cumulative_return_pct": 0.04,
-        "bullish_prob_pct": 50.3
+        "predicted_open": 127.93,
+        "predicted_close": 127.63,
+        "expected_low_68": 117.69,
+        "expected_high_68": 138.47,
+        "cumulative_return_pct": 0.08,
+        "bullish_prob_pct": 50.5
       },
       {
         "day_number": 4,
         "date": "2026-12-17",
         "day_label": "Thu Dec 17",
-        "predicted_open": 127.88,
-        "predicted_close": 127.77,
-        "expected_low_68": 116.35,
-        "expected_high_68": 139.81,
-        "cumulative_return_pct": 0.19,
-        "bullish_prob_pct": 50.6
+        "predicted_open": 127.93,
+        "predicted_close": 127.83,
+        "expected_low_68": 116.4,
+        "expected_high_68": 139.87,
+        "cumulative_return_pct": 0.23,
+        "bullish_prob_pct": 51.0
       },
       {
         "day_number": 5,
         "date": "2026-12-18",
         "day_label": "Fri Dec 18",
-        "predicted_open": 127.51,
-        "predicted_close": 127.78,
-        "expected_low_68": 115.75,
-        "expected_high_68": 140.65,
-        "cumulative_return_pct": 0.19,
-        "bullish_prob_pct": 50.7
+        "predicted_open": 127.57,
+        "predicted_close": 127.84,
+        "expected_low_68": 115.81,
+        "expected_high_68": 140.72,
+        "cumulative_return_pct": 0.24,
+        "bullish_prob_pct": 50.9
       }
     ]
   },
@@ -274,7 +274,7 @@
       "label": "Most Suitable Entry Point (Optimal Profit)",
       "entry_price": 124.37,
       "discount_from_current_pct": -2.48,
-      "fill_probability_pct": 69.5,
+      "fill_probability_pct": 69.4,
       "best_timing_window": "Intraday VWAP Retest Window (Day 1\u20132)",
       "primary_target_price": 140.18,
       "expected_gain_pct": 12.71,
@@ -283,17 +283,17 @@
       "stop_loss_price": 111.39,
       "max_risk_pct": 10.44,
       "reward_to_risk_ratio": 1.22,
-      "rationale": "Maximizes post-fill 1-week profit \u00d7 fill probability (70% chance of fill). Sits 2.48% below spot near support node $116.81 with a 1.22:1 post-fill Reward-to-Risk ratio toward $140.18."
+      "rationale": "Maximizes post-fill 1-week profit \u00d7 fill probability (69% chance of fill). Sits 2.48% below spot near support node $116.81 with a 1.22:1 post-fill Reward-to-Risk ratio toward $140.18."
     },
     "safest_entry": {
       "label": "Safest Entry Point (Maximum Margin of Safety)",
-      "entry_price": 116.79,
-      "discount_from_current_pct": -8.42,
+      "entry_price": 116.82,
+      "discount_from_current_pct": -8.4,
       "fill_probability_pct": 32.1,
       "best_timing_window": "Volatility Shakeout / Limit Order Resting Bid (5-Day GTC)",
-      "conservative_target_price": 134.29,
+      "conservative_target_price": 134.32,
       "expected_gain_pct": 14.98,
-      "stop_loss_price": 106.06,
+      "stop_loss_price": 106.09,
       "max_drawdown_risk_pct": 9.19,
       "reward_to_risk_ratio": 1.63,
       "margin_of_safety_score": 65,
@@ -326,14 +326,14 @@
           "allocation_pct": 45,
           "limit_price": 124.37,
           "discount_pct": -2.48,
-          "fill_probability_pct": 69.5,
+          "fill_probability_pct": 69.4,
           "purpose": "Highest post-fill expected Reward-to-Risk entry aligned with Day 1\u20132 pullback zone."
         },
         {
           "tranche": "Tranche 3 \u2014 Safest Institutional Floor (25%)",
           "allocation_pct": 25,
-          "limit_price": 116.79,
-          "discount_pct": -8.42,
+          "limit_price": 116.82,
+          "discount_pct": -8.4,
           "fill_probability_pct": 32.1,
           "purpose": "High margin-of-safety bid sitting at deep institutional support / 20th-percentile weekly low."
         }
@@ -380,10 +380,10 @@
         "rows": 293
       },
       "price_snapshots": {
-        "rows": 107
+        "rows": 108
       },
       "factor_snapshots": {
-        "rows": 107
+        "rows": 108
       }
     },
     "change_delta": {
