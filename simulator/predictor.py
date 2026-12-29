@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from data.database import TrackerDatabase
+from data.market_calendar import next_trading_days
 from simulator.calibrator import BASE_DAILY_SENSITIVITY, FACTOR_KEYS
 from simulator.entry_optimizer import EntryPointOptimizer
 
@@ -332,7 +333,10 @@ class NVDAPricePredictor:
         )
 
         # Log today's live MARKET_OPEN and DAILY_CLOSE predictions if requested and not a What-If run
-        if log_to_db and not what_if_overrides:
+        # Never persist predictions built on synthetic fallback data or an invalid spot price.
+        is_fallback_data = bool(session_info.get("is_fallback_data", False))
+        price_is_valid = bool(np.isfinite(current_price) and current_price > 0)
+        if log_to_db and not what_if_overrides and not is_fallback_data and price_is_valid:
             now_iso = datetime.now(ET_ZONE).isoformat()
             next_day_str = b_days[0].strftime("%Y-%m-%d")
             self.db.log_prediction(
@@ -405,7 +409,7 @@ class NVDAPricePredictor:
         latest_resolved_open = open_preds[0] if open_preds else None
 
         active_sess = str(session_info.get("active_session", "REGULAR"))
-        if active_sess in ("PRE_MARKET", "OVERNIGHT", "WEEKEND_OVERNIGHT"):
+        if active_sess in ("PRE_MARKET", "OVERNIGHT", "WEEKEND_OVERNIGHT", "HOLIDAY_CLOSED"):
             benchmark_pred = float(short_term_horizons["market_open"]["predicted_price"])
             benchmark_label = "Simulated Next Market Open (09:30 ET)"
         elif active_sess == "POST_MARKET":
@@ -544,18 +548,10 @@ class NVDAPricePredictor:
         }
 
     @staticmethod
-    def _next_five_trading_days() -> List[datetime]:
-        now_et = datetime.now(ET_ZONE)
-        days: List[datetime] = []
-        cur = now_et
-        # If before 09:30 ET on a weekday, Day 1 includes today's regular session
-        if cur.weekday() < 5 and (cur.hour * 60 + cur.minute) < (9 * 60 + 30):
-            days.append(cur)
-        while len(days) < 5:
-            cur = cur + timedelta(days=1)
-            if cur.weekday() < 5:
-                days.append(cur)
-        return days
+    def _next_five_trading_days(now_et: Optional[datetime] = None) -> List[datetime]:
+        # If before 09:30 ET on a valid US trading day, Day 1 includes today's regular session.
+        # Weekends and NYSE/NASDAQ full-day holidays are skipped via the shared market calendar.
+        return next_trading_days(start_dt_et=now_et, count=5, include_today_before_open=True)
 
     @staticmethod
     def _classify_weekly_trend(week_ret_pct: float, bull_prob: float) -> str:

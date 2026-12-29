@@ -5,6 +5,8 @@ Overnight/Market-Open/1-Week Simulator, Whale Monitor, and Online Self-Tuning En
 
 from __future__ import annotations
 
+import logging
+
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -41,8 +43,13 @@ class NVDAQuantService:
 
         current_price = float(session_info.get("current_price", 190.0))
 
+        # Never persist synthetic fallback data (network/API failure) into SQLite
+        is_fallback_data = bool(session_info.get("is_fallback_data", False)) or bool(
+            daily_df.attrs.get("is_fallback_data", False)
+        )
+
         # Keep 5Y daily OHLCV table synchronized with latest daily bars
-        if not what_if_overrides:
+        if not what_if_overrides and not is_fallback_data:
             self.db.upsert_historical_daily_prices(daily_df)
 
         # Ensure 5-year historical walk-forward warm-start has been executed
@@ -62,7 +69,8 @@ class NVDAQuantService:
             current_price=current_price,
             force_refresh=force_refresh,
         )
-        self.db.upsert_whale_events(whale_data.get("events", []))
+        if not what_if_overrides and not is_fallback_data:
+            self.db.upsert_whale_events(whale_data.get("events", []))
 
         # Compute all 5 influencing factor groups
         factor_result = self.factor_engine.compute_live_factors(
@@ -76,7 +84,7 @@ class NVDAQuantService:
 
         # Save price & factor snapshots on fresh live runs
         now_iso = datetime.now(timezone.utc).isoformat()
-        if not what_if_overrides:
+        if not what_if_overrides and not is_fallback_data:
             self.db.save_price_snapshot(
                 timestamp=now_iso,
                 session_type=str(session_info.get("active_session", "REGULAR")),
@@ -100,7 +108,7 @@ class NVDAQuantService:
             session_info=session_info,
             factor_result=factor_result,
             calibration_state=calibration_state,
-            log_to_db=(not bool(what_if_overrides)),
+            log_to_db=(not bool(what_if_overrides)) and not is_fallback_data,
             what_if_overrides=what_if_overrides,
         )
 
@@ -136,6 +144,12 @@ class NVDAQuantService:
         current_price = float(session_info.get("current_price", 190.0))
 
         state_before = self.db.get_latest_calibration_state()
+        # Never replay/overwrite stored 5Y backtest rows using synthetic fallback bars
+        if recalibrate_backtest and bool(daily_df.attrs.get("is_fallback_data", False)):
+            logging.getLogger(__name__).warning(
+                "Skipping 5Y backtest recalibration: daily data is synthetic fallback data"
+            )
+            recalibrate_backtest = False
         if recalibrate_backtest:
             peer_panel = self.fetcher.get_historical_peer_panel(
                 daily_df.index, period="5y", force_refresh=False
@@ -158,6 +172,8 @@ class NVDAQuantService:
             current_price=current_price,
             current_factors=factor_result["scores"],
             daily_df=daily_df,
+            day_open=session_info.get("day_open"),
+            is_fallback_data=bool(session_info.get("is_fallback_data", False)),
         )
 
         return {

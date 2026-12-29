@@ -101,17 +101,21 @@ class MultiFactorEngine:
         tech_score = float(np.clip(0.72 * tech_data["technical_score"] + 0.28 * news_sentiment["sentiment_score"], -1.0, 1.0))
 
         scores = {
-            "whale_institutional": round(whale_score, 4),
-            "overnight_premarket": round(overnight_score, 4),
-            "sector_peers": round(sector_score, 4),
-            "macro_regime": round(macro_score, 4),
-            "technical_sentiment": round(tech_score, 4),
+            "whale_institutional": round(self._finite_score(whale_score), 4),
+            "overnight_premarket": round(self._finite_score(overnight_score), 4),
+            "sector_peers": round(self._finite_score(sector_score), 4),
+            "macro_regime": round(self._finite_score(macro_score), 4),
+            "technical_sentiment": round(self._finite_score(tech_score), 4),
         }
 
         # Weighted composite score in [-1.0, +1.0]
-        total_w = sum(abs(v) for v in weights.values()) or 1.0
-        composite = sum(scores[k] * (weights.get(k, 0.2) / total_w) for k in scores)
-        composite = float(np.clip(composite, -1.0, 1.0))
+        total_w = sum(abs(float(v)) for v in weights.values() if np.isfinite(float(v))) or 1.0
+        composite = sum(
+            scores[k] * (float(weights.get(k, 0.2)) / total_w)
+            for k in scores
+            if np.isfinite(float(weights.get(k, 0.2)))
+        )
+        composite = self._finite_score(composite)
 
         # Build detailed breakdown for UI and CLI
         factor_breakdown = [
@@ -265,6 +269,8 @@ class MultiFactorEngine:
             rsi_sig = (rsi_14 - 50.0) / 45.0
 
         tech_score = float(np.clip(0.45 * trend_sig + 0.35 * macd_sig_norm + 0.20 * rsi_sig, -1.0, 1.0))
+        if not np.isfinite(tech_score):
+            tech_score = 0.0
         return {
             "technical_score": tech_score,
             "rsi_14": rsi_14,
@@ -278,7 +284,11 @@ class MultiFactorEngine:
 
     def compute_technical_structure(self, daily_df: pd.DataFrame, current_price: float) -> Dict[str, Any]:
         """Calculates RSI, MACD, ATR, Bollinger Bands, Volume Profile HVNs, and Support/Resistance levels."""
-        if daily_df.empty or len(daily_df) < 20:
+        # Drop bars with non-finite / non-positive closes so NaN cannot leak into indicators
+        if daily_df is not None and not daily_df.empty and "Close" in daily_df.columns:
+            _close_num = pd.to_numeric(daily_df["Close"], errors="coerce")
+            daily_df = daily_df[np.isfinite(_close_num) & (_close_num > 0)]
+        if daily_df is None or daily_df.empty or len(daily_df) < 20:
             return {
                 "technical_score": 0.0,
                 "rsi_14": 50.0,
@@ -303,7 +313,7 @@ class MultiFactorEngine:
         closes = daily_df["Close"].astype(float)
         highs = daily_df["High"].astype(float)
         lows = daily_df["Low"].astype(float)
-        vols = daily_df["Volume"].astype(float)
+        vols = daily_df["Volume"].astype(float).fillna(0.0)
 
         core = self.compute_causal_technical_score(
             closes.values, highs.values, lows.values, current_price=current_price
@@ -322,8 +332,9 @@ class MultiFactorEngine:
         bb_lower = sma_20 - 2.0 * std_20
 
         # Realized volatility (RiskMetrics EWMA blended with 30-day sample std)
-        log_rets = np.log(closes / closes.shift(1)).dropna()
-        daily_vol = float(log_rets.tail(30).std() or 0.028)
+        safe_closes = closes.where(np.isfinite(closes) & (closes > 0))
+        log_rets = np.log(safe_closes / safe_closes.shift(1)).replace([np.inf, -np.inf], np.nan).dropna()
+        daily_vol = self._blend_ewma_sample_vol(log_rets.values, fallback=0.028)
         ann_vol = daily_vol * np.sqrt(252.0)
 
         # Volume Profile Point of Control (POC) & High Volume Nodes over last 45 trading days
@@ -411,7 +422,7 @@ class MultiFactorEngine:
             ]
 
         return {
-            "technical_score": round(tech_score, 4),
+            "technical_score": round(self._finite_score(tech_score), 4),
             "rsi_14": round(rsi_14, 2),
             "macd_line": round(macd_line_val, 3),
             "macd_signal": round(macd_sig_val, 3),
@@ -433,6 +444,44 @@ class MultiFactorEngine:
             "support_levels": filtered_supports[:4],
             "resistance_levels": filtered_resistances[:4],
         }
+
+    @staticmethod
+    def _blend_ewma_sample_vol(log_rets: np.ndarray, fallback: float = 0.028) -> float:
+        """
+        50/50 blend of RiskMetrics EWMA (lambda = 0.94) daily volatility and the trailing 30-day
+        sample standard deviation of log returns. Guarded against NaN / empty / zero inputs.
+        """
+        rets = np.asarray(log_rets, dtype=float)
+        rets = rets[np.isfinite(rets)]
+        if len(rets) < 2:
+            return float(fallback)
+
+        # Trailing 30-day sample std (ddof=1, matching pandas .std())
+        tail = rets[-30:]
+        sample_vol = float(np.std(tail, ddof=1)) if len(tail) >= 2 else float("nan")
+
+        # RiskMetrics EWMA recursion seeded with the variance of the first (up to) 20 returns
+        warm = rets[: min(20, len(rets))]
+        ewma_var = float(np.var(warm)) if len(warm) > 2 else float(fallback) ** 2
+        for r in rets:
+            ewma_var = 0.94 * ewma_var + 0.06 * float(r) ** 2
+        ewma_vol = float(np.sqrt(ewma_var)) if ewma_var > 0 else float("nan")
+
+        valid = [v for v in (ewma_vol, sample_vol) if np.isfinite(v) and v > 0]
+        if not valid:
+            return float(fallback)
+        return float(np.mean(valid))
+
+    @staticmethod
+    def _finite_score(value: Any) -> float:
+        """Coerces a factor score to a finite float clipped to [-1.0, 1.0] (NaN / inf -> 0.0)."""
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return 0.0
+        if not np.isfinite(v):
+            return 0.0
+        return float(np.clip(v, -1.0, 1.0))
 
     @staticmethod
     def score_news_sentiment(news_items: List[Dict[str, str]]) -> Dict[str, Any]:

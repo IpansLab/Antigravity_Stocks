@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from typing import Dict
+import os
+import sys
+import tempfile
+from typing import Any, Dict
 
 from simulator.engine_service import NVDAQuantService
 
@@ -19,6 +22,24 @@ def format_usd(val: float) -> str:
     if abs(val) >= 1e6:
         return f"${val / 1e6:,.2f}M"
     return f"${val:,.2f}"
+
+
+def write_json_atomic(path: str, obj: Any) -> None:
+    """Writes JSON to `path` atomically: temp file in the same dir, flush + fsync, then os.replace."""
+    dir_name = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=dir_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def main() -> None:
@@ -88,7 +109,13 @@ def main() -> None:
     )
 
     if args.export_snapshot or args.fine_tune or args.recalibrate_backtest:
-        import os
+        if payload["market"].get("is_fallback_data", False) is True:
+            print(
+                "ERROR: market data is synthetic fallback data (live fetch failed); refusing to overwrite "
+                "data/calibration_history.json and data/latest_forecast.json.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
         cal_export = {
             "updated_at": payload["generated_at"],
@@ -112,10 +139,8 @@ def main() -> None:
             "entry_recommendations": payload["simulation"]["entry_recommendations"],
             "database_status": payload.get("database_status", {}),
         }
-        with open(os.path.join(data_dir, "calibration_history.json"), "w", encoding="utf-8") as f_cal:
-            json.dump(cal_export, f_cal, indent=2)
-        with open(os.path.join(data_dir, "latest_forecast.json"), "w", encoding="utf-8") as f_fc:
-            json.dump(forecast_export, f_fc, indent=2)
+        write_json_atomic(os.path.join(data_dir, "calibration_history.json"), cal_export)
+        write_json_atomic(os.path.join(data_dir, "latest_forecast.json"), forecast_export)
 
     if args.json:
         print(json.dumps(payload, indent=2))

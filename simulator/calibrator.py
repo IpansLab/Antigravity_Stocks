@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from data.database import DEFAULT_WEIGHTS, TrackerDatabase
+from data.market_calendar import is_us_trading_day
 from factors.factor_engine import MultiFactorEngine
 
 ET_ZONE = ZoneInfo("America/New_York")
@@ -464,15 +465,22 @@ class AdaptiveCalibrator:
         """
         Causal resolution gate: returns True ONLY if the prediction's target date and
         target market session timestamp have actually arrived in Eastern Time.
+        Predictions targeting weekends or NYSE/NASDAQ full-day holidays never resolve.
         """
+        try:
+            if not is_us_trading_day(target_date_str):
+                return False
+        except (TypeError, ValueError):
+            return False
+
         today_str = now_et.strftime("%Y-%m-%d")
         if target_date_str < today_str:
             return True
         if target_date_str > today_str:
             return False
 
-        # target_date_str == today_str (must be a weekday with elapsed session timestamp)
-        if now_et.weekday() >= 5:
+        # target_date_str == today_str (must be a trading day with elapsed session timestamp)
+        if not is_us_trading_day(now_et):
             return False
         minutes_et = now_et.hour * 60 + now_et.minute
         if horizon_type == "MARKET_OPEN":
@@ -481,17 +489,74 @@ class AdaptiveCalibrator:
             return minutes_et >= (16 * 60)
         return minutes_et >= (9 * 60 + 30)
 
+    @staticmethod
+    def _live_ewma_sigma_raw(daily_df: Optional[pd.DataFrame]) -> float:
+        """
+        Causal RiskMetrics EWMA (lambda = 0.94) daily log-return volatility computed from the
+        daily bars available right now, clipped to [0.010, 0.065] (identical bounds to the
+        walk-forward calibration). Falls back to 2.8% when the series is too short or invalid.
+        """
+        fallback = 0.028
+        if daily_df is None or daily_df.empty or "Close" not in daily_df.columns:
+            return fallback
+        closes = pd.to_numeric(daily_df["Close"], errors="coerce").to_numpy(dtype=float)
+        closes = closes[np.isfinite(closes) & (closes > 0)]
+        if len(closes) < 3:
+            return fallback
+        rets = np.diff(np.log(closes))
+        rets = rets[np.isfinite(rets)]
+        if len(rets) < 2:
+            return fallback
+        warm = rets[: min(20, len(rets))]
+        ewma_var = float(np.var(warm)) if len(warm) > 2 else fallback ** 2
+        for r in rets:
+            ewma_var = 0.94 * ewma_var + 0.06 * float(r) ** 2
+        sigma = float(np.sqrt(max(ewma_var, 1e-6)))
+        if not np.isfinite(sigma):
+            return fallback
+        return float(np.clip(sigma, 0.010, 0.065))
+
+    @staticmethod
+    def _valid_price(value: Any) -> Optional[float]:
+        """Returns `value` as a float if it is a finite, strictly positive price, else None."""
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not np.isfinite(v) or v <= 0:
+            return None
+        return v
+
     def fine_tune_with_live_price(
         self,
         current_price: float,
         current_factors: Dict[str, float],
         daily_df: pd.DataFrame,
+        day_open: Optional[float] = None,
+        is_fallback_data: bool = False,
     ) -> Dict[str, Any]:
         """
         Resolves pending predictions ONLY when their target date and session time have arrived,
         updates weights once per newly resolved prediction (marking calibrated = 1), and
         preserves honest out-of-sample accuracy metrics without artificial floor manipulation.
+
+        Data-integrity guards: refuses to resolve or calibrate (returns the current state untouched)
+        when running on synthetic fallback data, an empty daily history, or an invalid live price.
+        Resolution is strictly causal: past target dates resolve only from actual daily bars, and
+        weekend / NYSE-NASDAQ holiday targets never resolve.
         """
+        live_price = self._valid_price(current_price)
+        if (
+            bool(is_fallback_data)
+            or daily_df is None
+            or daily_df.empty
+            or bool(daily_df.attrs.get("is_fallback_data", False))
+            or live_price is None
+        ):
+            return self.db.get_latest_calibration_state()
+        current_price = live_price
+        open_price_today = self._valid_price(day_open) if day_open is not None else None
+
         state = self.ensure_warm_started(daily_df)
         weights = dict(state["weights"])
         bias_drift = float(state.get("bias_drift", 0.0))
@@ -501,29 +566,56 @@ class AdaptiveCalibrator:
         q95_conf = float(state.get("q95_conformal", 1.98))
 
         now_et = datetime.now(ET_ZONE)
+        today_str = now_et.strftime("%Y-%m-%d")
+        minutes_et = now_et.hour * 60 + now_et.minute
 
-        # Build lookup of historical actual Open and Close by date from daily_df
+        # Causal EWMA daily volatility (same RiskMetrics recursion as the walk-forward replay)
+        sigma_raw = self._live_ewma_sigma_raw(daily_df)
+        sigma_std = max(sigma_raw, 0.01)
+
+        # Build lookup of historical actual Open and Close by date from daily_df (valid trading-day bars only)
         daily_lookup: Dict[str, tuple[float, float]] = {}
-        if daily_df is not None and not daily_df.empty:
-            for ts, row in daily_df.tail(30).iterrows():
-                dt_k = pd.Timestamp(ts).strftime("%Y-%m-%d")
-                daily_lookup[dt_k] = (float(row["Open"]), float(row["Close"]))
+        for ts, row in daily_df.tail(90).iterrows():
+            dt_k = pd.Timestamp(ts).strftime("%Y-%m-%d")
+            if not is_us_trading_day(dt_k):
+                continue
+            o_val = self._valid_price(row.get("Open"))
+            c_val = self._valid_price(row.get("Close"))
+            if o_val is None or c_val is None:
+                continue
+            daily_lookup[dt_k] = (o_val, c_val)
 
         # Check recent unresolved predictions and resolve ONLY those whose target session has arrived
         unresolved_preds = self.db.get_recent_predictions(limit=25, resolved_only=False)
         newly_resolved = 0
         for p in unresolved_preds:
-            if int(p.get("resolved", 0)) == 0:
-                t_date = str(p.get("target_date", ""))
-                h_type = str(p.get("horizon_type", "DAILY_CLOSE"))
-                if self._can_resolve_prediction(t_date, h_type, now_et):
-                    if t_date in daily_lookup:
-                        act_open, act_close = daily_lookup[t_date]
-                        realized_price = act_open if h_type == "MARKET_OPEN" else act_close
-                    else:
-                        realized_price = current_price
-                    self.db.resolve_prediction(int(p["id"]), round(realized_price, 2))
-                    newly_resolved += 1
+            if int(p.get("resolved", 0)) != 0:
+                continue
+            t_date = str(p.get("target_date", ""))[:10]
+            h_type = str(p.get("horizon_type", "DAILY_CLOSE"))
+            # _can_resolve_prediction also rejects weekend / holiday target dates
+            if not self._can_resolve_prediction(t_date, h_type, now_et):
+                continue
+
+            realized_price: Optional[float] = None
+            if t_date < today_str:
+                # Past target date: ONLY resolve from the actual daily bar (never today's live price)
+                if t_date in daily_lookup:
+                    act_open, act_close = daily_lookup[t_date]
+                    realized_price = act_open if h_type == "MARKET_OPEN" else act_close
+            elif t_date == today_str:
+                if t_date in daily_lookup:
+                    act_open, act_close = daily_lookup[t_date]
+                    realized_price = act_open if h_type == "MARKET_OPEN" else act_close
+                elif h_type == "MARKET_OPEN":
+                    realized_price = open_price_today
+                elif h_type == "DAILY_CLOSE" and minutes_et >= (16 * 60):
+                    realized_price = current_price
+
+            if realized_price is None or not np.isfinite(realized_price) or realized_price <= 0:
+                continue
+            self.db.resolve_prediction(int(p["id"]), round(realized_price, 2))
+            newly_resolved += 1
 
         # Fetch resolved but uncalibrated predictions so we only step SGD once per resolved sample
         uncalibrated_resolved = self.db.get_recent_predictions(
@@ -533,27 +625,95 @@ class AdaptiveCalibrator:
             return self.db.get_latest_calibration_state()
 
         last_ret_error = 0.0
+        sgd_steps = 0
         for p in reversed(uncalibrated_resolved):
-            base_p = float(p["base_price"])
-            pred_p = float(p["predicted_price"])
-            act_p = float(p["actual_price"] or current_price)
+            base_p = self._valid_price(p.get("base_price"))
+            pred_p = self._valid_price(p.get("predicted_price"))
+            act_p = self._valid_price(p.get("actual_price"))
+            if base_p is None or pred_p is None or act_p is None:
+                # Cannot learn from an invalid sample; mark it so it is not re-processed forever
+                self.db.mark_prediction_calibrated(int(p["id"]))
+                continue
 
-            pred_ret = (pred_p - base_p) / max(base_p, 1e-4)
-            act_ret = (act_p - base_p) / max(base_p, 1e-4)
+            h_type = str(p.get("horizon_type", "DAILY_CLOSE"))
+            # Horizon-aware sensitivities (mirror the live/backtest prediction formulas)
+            if h_type == "MARKET_OPEN":
+                sensitivity = 0.0125
+                bias_scale = 0.45
+            else:
+                sensitivity = BASE_DAILY_SENSITIVITY
+                bias_scale = 1.0
+
+            pred_ret = (pred_p - base_p) / base_p
+            act_ret = (act_p - base_p) / base_p
             ret_error = act_ret - pred_ret
             last_ret_error = ret_error
-            scaled_err = float(np.clip(ret_error / BASE_DAILY_SENSITIVITY, -1.2, 1.2))
+
+            # Volatility-standardized residual (winsorized at ±2σ so shock days cannot destabilize weights)
+            z_err = float(np.clip(ret_error / sigma_std, -2.0, 2.0))
+            sens_scale = sensitivity / BASE_DAILY_SENSITIVITY
 
             f_used = p.get("factor_scores") or current_factors
             for k in FACTOR_KEYS:
                 f_val = float(f_used.get(k, current_factors.get(k, 0.0)))
-                grad = scaled_err * f_val - 0.04 * (weights.get(k, 0.2) - DEFAULT_WEIGHTS[k])
+                if not np.isfinite(f_val):
+                    f_val = 0.0
+                grad = sens_scale * z_err * f_val - 0.04 * (weights.get(k, 0.2) - DEFAULT_WEIGHTS[k])
                 weights[k] = float(np.clip(weights.get(k, 0.2) + lr * 0.20 * grad, 0.08, 0.45))
 
             w_sum = sum(weights.values())
             weights = {k: round(weights[k] / w_sum, 4) for k in FACTOR_KEYS}
-            bias_drift = float(np.clip(0.88 * bias_drift + 0.12 * ret_error * 0.25, -0.0035, 0.0035))
+            winsorized_err = z_err * sigma_std
+            bias_drift = float(
+                np.clip(0.88 * bias_drift + 0.12 * winsorized_err * 0.25 * bias_scale, -0.0035, 0.0035)
+            )
             self.db.mark_prediction_calibrated(int(p["id"]))
+            sgd_steps += 1
+
+        # Live adaptive volatility multiplier: track empirical 68% band coverage of resolved DAILY_CLOSE predictions
+        cov_preds = self.db.get_recent_predictions(limit=40, resolved_only=True, horizon_type="DAILY_CLOSE")
+        cov_hits: List[int] = []
+        for p in cov_preds:
+            act_p = self._valid_price(p.get("actual_price"))
+            lo_p = self._valid_price(p.get("low_68"))
+            hi_p = self._valid_price(p.get("high_68"))
+            if act_p is None or lo_p is None or hi_p is None:
+                continue
+            cov_hits.append(1 if lo_p <= act_p <= hi_p else 0)
+        live_cov68: Optional[float] = None
+        if len(cov_hits) >= 10:
+            live_cov68 = float(np.mean(cov_hits))
+            if live_cov68 < 0.64:
+                vol_mult = min(1.35, vol_mult * 1.02)
+            elif live_cov68 > 0.73:
+                vol_mult = max(0.80, vol_mult * 0.985)
+
+        # Live conformal quantiles: EMA-blend toward empirical standardized log-residual quantiles
+        conf_preds = self.db.get_recent_predictions(limit=120, resolved_only=True, horizon_type="DAILY_CLOSE")
+        std_resid: List[float] = []
+        for p in conf_preds:
+            act_p = self._valid_price(p.get("actual_price"))
+            pred_p = self._valid_price(p.get("predicted_price"))
+            if act_p is None or pred_p is None:
+                continue
+            hi_p = self._valid_price(p.get("high_68"))
+            sigma_i: Optional[float] = None
+            if hi_p is not None and hi_p > pred_p:
+                inferred = float(np.log(hi_p / pred_p)) / max(q68_conf, 0.5)
+                if np.isfinite(inferred) and inferred > 0:
+                    sigma_i = max(inferred, 0.01)
+            if sigma_i is None:
+                sigma_i = max(sigma_raw * vol_mult, 0.01)
+            u_i = abs(float(np.log(act_p / pred_p))) / sigma_i
+            if np.isfinite(u_i):
+                std_resid.append(u_i)
+        if len(std_resid) >= 15:
+            alpha = 0.20
+            q68_target = float(np.clip(np.percentile(std_resid, 68.27), 0.90, 1.30))
+            q95_target = float(np.clip(np.percentile(std_resid, 95.0), 1.85, 2.40))
+            q68_conf = (1.0 - alpha) * q68_conf + alpha * q68_target
+            q95_conf = (1.0 - alpha) * q95_conf + alpha * q95_target
+        q95_conf = max(q95_conf, q68_conf + 0.40)
 
         # Recompute rolling 30-day accuracy metrics across resolved DAILY_CLOSE predictions vs honest Random Walk
         recent_close_preds = self.db.get_recent_predictions(
@@ -576,8 +736,11 @@ class AdaptiveCalibrator:
         if len(dir_oks) >= 20:
             dir_acc = 0.85 * dir_acc + 0.15 * (float(np.mean(dir_oks)) * 100.0)
         base_mae = float(np.mean(rw_abs_errors)) if rw_abs_errors else float(state.get("baseline_mae", rolling_mae))
-        total_samples = int(state.get("samples_evaluated", 0)) + len(uncalibrated_resolved)
+        total_samples = int(state.get("samples_evaluated", 0)) + sgd_steps
 
+        cov_note = f"live 68% cov {live_cov68*100:.1f}% over {len(cov_hits)}" if live_cov68 is not None else (
+            f"live 68% cov n/a ({len(cov_hits)} samples)"
+        )
         self.db.save_calibration_state(
             step_type="LIVE_ERROR_FINE_TUNE",
             weights=weights,
@@ -592,8 +755,10 @@ class AdaptiveCalibrator:
             q68_conformal=round(q68_conf, 4),
             q95_conformal=round(q95_conf, 4),
             notes=(
-                f"Causal live fine-tune ({len(uncalibrated_resolved)} newly resolved predictions, "
-                f"residual {last_ret_error*100:+.2f}%): updated weights & bounded drift bias ({bias_drift*100:+.3f}%)."
+                f"Causal live fine-tune ({sgd_steps} newly calibrated of {len(uncalibrated_resolved)} resolved, "
+                f"{newly_resolved} resolved this run, residual {last_ret_error*100:+.2f}%, EWMA σ {sigma_raw*100:.2f}%): "
+                f"updated weights & bounded drift bias ({bias_drift*100:+.3f}%); "
+                f"vol_mult {vol_mult:.4f} ({cov_note}); conformal q68 {q68_conf:.4f} / q95 {q95_conf:.4f}."
             ),
         )
         return self.db.get_latest_calibration_state()

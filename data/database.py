@@ -6,17 +6,34 @@ predictions vs. actual market prices, whale events, and online self-tuning weigh
 from __future__ import annotations
 
 import json
+import logging
+import math
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, Generator, List, Optional
 
 import numpy as np
 import pandas as pd
 
+from data.market_calendar import is_us_trading_day
+
+logger = logging.getLogger(__name__)
+
 DB_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(DB_DIR, "nvda_tracker.db")
+
+
+def _is_valid_price(value: Any) -> bool:
+    """True iff value converts to a finite float strictly greater than zero."""
+    if value is None or isinstance(value, bool):
+        return False
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(f) and f > 0.0
 
 
 DEFAULT_WEIGHTS: Dict[str, float] = {
@@ -39,6 +56,8 @@ class TrackerDatabase:
     def _conn(self) -> Generator[sqlite3.Connection, None, None]:
         conn = sqlite3.connect(self.db_path, timeout=15.0)
         conn.row_factory = sqlite3.Row
+        # Standard rollback journal is kept intentionally (nvda_tracker.db is committed to git; no WAL sidecar files).
+        conn.execute("PRAGMA busy_timeout=15000")
         try:
             yield conn
             conn.commit()
@@ -193,6 +212,17 @@ class TrackerDatabase:
             if "q95_conformal" not in cols:
                 conn.execute(
                     "ALTER TABLE model_calibration_state ADD COLUMN q95_conformal REAL NOT NULL DEFAULT 1.96"
+                )
+
+            # Self-heal: rows written before the q68/q95_conformal ALTERs are stored as short records, which
+            # SQLite >= 3.45 integrity_check reports as "NULL value in ..." despite the NOT NULL DEFAULT.
+            # Rewriting the columns in place materializes the defaults and makes the check return "ok".
+            issues = [str(r[0]) for r in conn.execute("PRAGMA integrity_check(20)").fetchall()]
+            if issues and issues != ["ok"] and all(
+                i.startswith("NULL value in model_calibration_state.") for i in issues
+            ):
+                conn.execute(
+                    "UPDATE model_calibration_state SET q68_conformal = q68_conformal, q95_conformal = q95_conformal"
                 )
 
             # Seed initial calibration state if empty
@@ -421,7 +451,17 @@ class TrackerDatabase:
         prev_close: Optional[float] = None,
         volume: Optional[int] = None,
         vwap: Optional[float] = None,
-    ) -> None:
+    ) -> int:
+        """Persists a price snapshot. Returns 1 if saved, -1 if rejected for a non-finite / non-positive price."""
+        if not _is_valid_price(price):
+            logger.warning("save_price_snapshot rejected invalid price %r at %s", price, timestamp)
+            return -1
+        # Optional OHLC/VWAP fields: drop (store NULL) anything that is not a finite positive number.
+        open_price = float(open_price) if _is_valid_price(open_price) else None
+        high_price = float(high_price) if _is_valid_price(high_price) else None
+        low_price = float(low_price) if _is_valid_price(low_price) else None
+        prev_close = float(prev_close) if _is_valid_price(prev_close) else None
+        vwap = float(vwap) if _is_valid_price(vwap) else None
         with self._conn() as conn:
             conn.execute(
                 """
@@ -442,6 +482,7 @@ class TrackerDatabase:
                     vwap,
                 ),
             )
+        return 1
 
     def save_factor_snapshot(
         self,
@@ -489,6 +530,27 @@ class TrackerDatabase:
         is_backtest: bool = False,
         calibrated: bool = False,
     ) -> int:
+        """Logs a prediction row and returns its id, or -1 if any price is non-finite / non-positive."""
+        price_fields = {
+            "base_price": base_price,
+            "predicted_price": predicted_price,
+            "low_68": low_68,
+            "high_68": high_68,
+            "low_95": low_95,
+            "high_95": high_95,
+        }
+        bad = [k for k, v in price_fields.items() if not _is_valid_price(v)]
+        if actual_price is not None and not _is_valid_price(actual_price):
+            bad.append("actual_price")
+        if bad:
+            logger.warning(
+                "log_prediction rejected invalid price field(s) %s for target_date=%s horizon=%s",
+                bad,
+                target_date,
+                horizon_type,
+            )
+            return -1
+
         pred_ret = ((predicted_price - base_price) / base_price) * 100.0 if base_price > 0 else 0.0
         resolved = 0
         cal_int = 1 if calibrated else 0
@@ -549,6 +611,14 @@ class TrackerDatabase:
                     )
                     return pred_id
             else:
+                # Never create a duplicate live row once one is already resolved for this target/horizon
+                resolved_live = conn.execute(
+                    "SELECT id FROM predictions WHERE target_date = ? AND horizon_type = ? AND is_backtest = 0 AND resolved = 1",
+                    (target_date, horizon_type),
+                ).fetchone()
+                if resolved_live:
+                    return int(resolved_live["id"])
+
                 # Update existing unresolved live prediction for the same target_date + horizon_type
                 existing_live = conn.execute(
                     "SELECT id FROM predictions WHERE target_date = ? AND horizon_type = ? AND is_backtest = 0 AND resolved = 0",
@@ -620,6 +690,10 @@ class TrackerDatabase:
             return int(cur.lastrowid)
 
     def resolve_prediction(self, pred_id: int, actual_price: float) -> None:
+        if not _is_valid_price(actual_price):
+            logger.warning("resolve_prediction rejected invalid actual_price %r for id=%s", actual_price, pred_id)
+            return
+        actual_price = float(actual_price)
         with self._conn() as conn:
             row = conn.execute(
                 "SELECT base_price, predicted_price FROM predictions WHERE id = ?",
@@ -645,6 +719,44 @@ class TrackerDatabase:
                 """,
                 (actual_price, act_ret, abs_err, pct_err, dir_ok, pred_id),
             )
+
+    def cleanup_holiday_predictions(self) -> int:
+        """Deletes live (is_backtest=0) predictions whose target_date is not a US trading day. Returns rows deleted."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, target_date FROM predictions WHERE is_backtest = 0"
+            ).fetchall()
+            bad_ids: List[int] = []
+            for r in rows:
+                try:
+                    d = date.fromisoformat(str(r["target_date"])[:10])
+                except (TypeError, ValueError):
+                    continue
+                if not is_us_trading_day(d):
+                    bad_ids.append(int(r["id"]))
+            deleted = 0
+            for i in range(0, len(bad_ids), 500):
+                chunk = bad_ids[i : i + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                cur = conn.execute(f"DELETE FROM predictions WHERE id IN ({placeholders})", chunk)
+                deleted += int(cur.rowcount or 0)
+        if deleted:
+            logger.info("Deleted %d live prediction(s) targeting non-trading days", deleted)
+        return deleted
+
+    def check_integrity(self) -> bool:
+        """Runs PRAGMA integrity_check; True iff SQLite reports exactly 'ok'."""
+        try:
+            with self._conn() as conn:
+                rows = conn.execute("PRAGMA integrity_check").fetchall()
+        except sqlite3.Error as exc:
+            logger.error("SQLite integrity check could not run: %s", exc)
+            return False
+        result = [str(r[0]) for r in rows]
+        ok = result == ["ok"]
+        if not ok:
+            logger.error("SQLite integrity check failed: %s", result[:10])
+        return ok
 
     def mark_prediction_calibrated(self, pred_id: int) -> None:
         with self._conn() as conn:

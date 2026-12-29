@@ -13,9 +13,15 @@ on:
 permissions:
   contents: write
 
+# Serialize runs so overlapping cron/dispatch jobs never produce binary SQLite merge conflicts
+concurrency:
+  group: nvda-auto-tracker
+  cancel-in-progress: false
+
 jobs:
   track-and-calibrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -34,6 +40,10 @@ jobs:
       - name: Fetch Live NVDA Data, Fine-Tune Model & Export Forecast
         run: |
           python cli.py --refresh --fine-tune --export-snapshot
+
+      - name: SQLite Integrity Check
+        run: |
+          python -c "from data.database import TrackerDatabase; assert TrackerDatabase().check_integrity()"
 
       - name: Commit & Push Updated Database & Forecast Snapshots
         run: |

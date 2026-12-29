@@ -6,16 +6,64 @@ semiconductor supply chain peers, and macro regime indicators.
 
 from __future__ import annotations
 
+import logging
+import math
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, TypeVar
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from data.market_calendar import is_us_market_holiday
+
+logger = logging.getLogger(__name__)
+
 ET_ZONE = ZoneInfo("America/New_York")
+
+_T = TypeVar("_T")
+
+RETRY_ATTEMPTS = 3
+RETRY_BASE_DELAY_SECONDS = 0.75
+
+
+def _retry_call(func: Callable[[], _T], what: str, attempts: int = RETRY_ATTEMPTS) -> _T:
+    """Runs `func` up to `attempts` times with exponential backoff (0.75s * 2^attempt) between tries."""
+    last_exc: Optional[BaseException] = None
+    for attempt in range(attempts):
+        try:
+            return func()
+        except Exception as exc:  # noqa: BLE001 - network/library errors vary widely
+            last_exc = exc
+            if attempt < attempts - 1:
+                delay = RETRY_BASE_DELAY_SECONDS * (2 ** attempt)
+                logger.warning(
+                    "%s failed (attempt %d/%d): %s; retrying in %.2fs", what, attempt + 1, attempts, exc, delay
+                )
+                time.sleep(delay)
+            else:
+                logger.warning("%s failed (attempt %d/%d): %s", what, attempt + 1, attempts, exc)
+    assert last_exc is not None
+    raise last_exc
+
+
+def _is_valid_price(value: Any) -> bool:
+    """True iff value converts to a finite float strictly greater than zero."""
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(f) and f > 0.0
+
+
+def _has_valid_closes(df: Optional[pd.DataFrame]) -> bool:
+    """True iff df is non-empty and every Close is a finite positive number."""
+    if df is None or df.empty or "Close" not in df.columns:
+        return False
+    closes = pd.to_numeric(df["Close"], errors="coerce").to_numpy(dtype=float)
+    return bool(np.all(np.isfinite(closes)) and np.all(closes > 0.0))
 
 PEER_TICKERS = {
     "NQ=F": "Nasdaq-100 Futures",
@@ -58,34 +106,61 @@ class MarketDataFetcher:
         prev_tick = float(self._cache.get("last_real_price", 0.0))
 
         # Poll Yahoo Finance fast_info with 1.0s freshness so 1-second UI updates get real market ticks
+        is_fallback_data = False
         if not self._is_fresh("fast_info_quote", ttl=1.0):
             try:
-                ticker = yf.Ticker(self.symbol)
-                fi = ticker.fast_info
-                last_price = float(fi["lastPrice"])
-                prev_reg_close = float(fi.get("regularMarketPreviousClose") or fi.get("previousClose") or last_price)
-                day_high = float(fi.get("dayHigh") or last_price)
-                day_low = float(fi.get("dayLow") or last_price)
-                day_open = float(fi.get("open") or last_price)
-                last_vol = int(fi.get("lastVolume") or 0)
-                year_high = float(fi.get("yearHigh") or day_high)
-                year_low = float(fi.get("yearLow") or day_low)
+                def _read_fast_info() -> Dict[str, Any]:
+                    fi = yf.Ticker(self.symbol).fast_info
+                    last_price = float(fi["lastPrice"])
+                    if not _is_valid_price(last_price):
+                        raise ValueError(f"invalid lastPrice {last_price!r}")
 
-                quote = {
-                    "price": round(last_price, 3),
-                    "prev_regular_close": round(prev_reg_close, 3),
-                    "day_high": round(day_high, 3),
-                    "day_low": round(day_low, 3),
-                    "day_open": round(day_open, 3),
-                    "volume": last_vol,
-                    "year_high": round(year_high, 3),
-                    "year_low": round(year_low, 3),
-                }
+                    def _pick(*keys: str, default: Optional[float] = None) -> float:
+                        for k in keys:
+                            try:
+                                v = fi.get(k)
+                            except Exception:
+                                v = None
+                            if v is not None and _is_valid_price(v):
+                                return float(v)
+                        return last_price if default is None else default
+
+                    prev_reg_close = _pick("regularMarketPreviousClose", "previousClose")
+                    day_high = _pick("dayHigh")
+                    day_low = _pick("dayLow")
+                    day_open = _pick("open")
+                    try:
+                        raw_vol = fi.get("lastVolume")
+                        last_vol = (
+                            int(float(raw_vol))
+                            if raw_vol is not None and math.isfinite(float(raw_vol))
+                            else 0
+                        )
+                    except Exception:
+                        last_vol = 0
+                    year_high = _pick("yearHigh", default=day_high)
+                    year_low = _pick("yearLow", default=day_low)
+                    return {
+                        "price": round(last_price, 3),
+                        "prev_regular_close": round(prev_reg_close, 3),
+                        "day_high": round(day_high, 3),
+                        "day_low": round(day_low, 3),
+                        "day_open": round(day_open, 3),
+                        "volume": max(last_vol, 0),
+                        "year_high": round(year_high, 3),
+                        "year_low": round(year_low, 3),
+                    }
+
+                quote = _retry_call(_read_fast_info, f"{self.symbol} fast_info")
                 self._set_cache("fast_info_quote", quote)
-            except Exception:
-                quote = self._cache.get(
-                    "fast_info_quote",
-                    {
+            except Exception as exc:
+                logger.warning("%s fast_info unavailable, using fallback quote: %s", self.symbol, exc)
+                quote = self._cache.get("fast_info_quote")
+                if quote is None:
+                    quote = self._quote_from_last_real_close()
+                if quote is None:
+                    is_fallback_data = True
+                    quote = {
                         "price": 189.02,
                         "prev_regular_close": 181.60,
                         "day_high": 194.895,
@@ -94,8 +169,7 @@ class MarketDataFetcher:
                         "volume": 71000000,
                         "year_high": 243.37,
                         "year_low": 163.895,
-                    },
-                )
+                    }
         else:
             quote = self._cache["fast_info_quote"]
 
@@ -141,7 +215,43 @@ class MarketDataFetcher:
             "year_low": quote["year_low"],
             "active_session": active_sess,
             "timestamp_et": now_et.strftime("%Y-%m-%d %H:%M:%S ET"),
+            "is_fallback_data": bool(is_fallback_data),
         }
+
+    def _quote_from_last_real_close(self) -> Optional[Dict[str, Any]]:
+        """Builds a quote from the latest real (non-fallback) daily bar, or None if unavailable."""
+        try:
+            daily_df = self.get_nvda_daily(period="5y", force_refresh=False)
+            if daily_df is None or daily_df.empty or bool(daily_df.attrs.get("is_fallback_data", False)):
+                return None
+            last = daily_df.iloc[-1]
+            close = float(last["Close"])
+            if not _is_valid_price(close):
+                return None
+            prev_close = float(daily_df["Close"].iloc[-2]) if len(daily_df) >= 2 else close
+            if not _is_valid_price(prev_close):
+                prev_close = close
+
+            def _val(col: str) -> float:
+                v = last.get(col)
+                return float(v) if v is not None and _is_valid_price(v) else close
+
+            vol = last.get("Volume")
+            vol_i = int(vol) if vol is not None and math.isfinite(float(vol)) and float(vol) > 0 else 0
+            closes = daily_df["Close"].astype(float).tail(252)
+            return {
+                "price": round(close, 3),
+                "prev_regular_close": round(prev_close, 3),
+                "day_high": round(_val("High"), 3),
+                "day_low": round(_val("Low"), 3),
+                "day_open": round(_val("Open"), 3),
+                "volume": vol_i,
+                "year_high": round(float(closes.max()), 3),
+                "year_low": round(float(closes.min()), 3),
+            }
+        except Exception as exc:
+            logger.warning("Could not derive quote from last daily close: %s", exc)
+            return None
 
     def _get_daily_mavol_metrics(self, current_vol: Optional[int] = None) -> Dict[str, float]:
         daily_df = self.get_nvda_daily(period="5y", force_refresh=False)
@@ -164,18 +274,25 @@ class MarketDataFetcher:
             return self._cache[key]
 
         try:
-            ticker = yf.Ticker(self.symbol)
-            df = ticker.history(period=period, interval="1d", auto_adjust=False)
+            df = _retry_call(
+                lambda: yf.Ticker(self.symbol).history(period=period, interval="1d", auto_adjust=False),
+                f"{self.symbol} daily history({period})",
+            )
             if df is not None and not df.empty:
                 df = df.dropna(subset=["Close"]).copy()
-                if df.index.tz is not None:
-                    df.index = df.index.tz_convert(ET_ZONE)
+                if not _has_valid_closes(df):
+                    logger.warning("%s daily history contained non-finite or non-positive closes; rejecting", self.symbol)
                 else:
-                    df.index = df.index.tz_localize("UTC").tz_convert(ET_ZONE)
-                df.attrs["is_fallback_data"] = False
-                return self._set_cache(key, df)
-        except Exception:
-            pass
+                    if df.index.tz is not None:
+                        df.index = df.index.tz_convert(ET_ZONE)
+                    else:
+                        df.index = df.index.tz_localize("UTC").tz_convert(ET_ZONE)
+                    df.attrs["is_fallback_data"] = False
+                    return self._set_cache(key, df)
+            else:
+                logger.warning("%s daily history returned no data", self.symbol)
+        except Exception as exc:
+            logger.warning("%s daily history fetch failed: %s", self.symbol, exc)
 
         fallback_df = self._generate_fallback_daily()
         fallback_df.attrs["is_fallback_data"] = True
@@ -187,18 +304,27 @@ class MarketDataFetcher:
             return self._cache[key]
 
         try:
-            ticker = yf.Ticker(self.symbol)
-            df = ticker.history(period=period, interval=interval, prepost=prepost, auto_adjust=False)
+            df = _retry_call(
+                lambda: yf.Ticker(self.symbol).history(
+                    period=period, interval=interval, prepost=prepost, auto_adjust=False
+                ),
+                f"{self.symbol} intraday history({period},{interval})",
+            )
             if df is not None and not df.empty:
                 df = df.dropna(subset=["Close"]).copy()
-                if df.index.tz is not None:
-                    df.index = df.index.tz_convert(ET_ZONE)
+                if not _has_valid_closes(df):
+                    logger.warning("%s intraday history contained non-finite or non-positive closes; rejecting", self.symbol)
                 else:
-                    df.index = df.index.tz_localize("UTC").tz_convert(ET_ZONE)
-                df.attrs["is_fallback_data"] = False
-                return self._set_cache(key, df)
-        except Exception:
-            pass
+                    if df.index.tz is not None:
+                        df.index = df.index.tz_convert(ET_ZONE)
+                    else:
+                        df.index = df.index.tz_localize("UTC").tz_convert(ET_ZONE)
+                    df.attrs["is_fallback_data"] = False
+                    return self._set_cache(key, df)
+            else:
+                logger.warning("%s intraday history returned no data", self.symbol)
+        except Exception as exc:
+            logger.warning("%s intraday history fetch failed: %s", self.symbol, exc)
 
         return pd.DataFrame()
 
@@ -326,9 +452,11 @@ class MarketDataFetcher:
 
     @staticmethod
     def classify_market_session(dt_et: datetime) -> str:
-        """Classifies an Eastern Time timestamp into REGULAR, PRE_MARKET, POST_MARKET, or OVERNIGHT."""
+        """Classifies an Eastern Time timestamp into REGULAR, PRE_MARKET, POST_MARKET, OVERNIGHT, WEEKEND_OVERNIGHT, or HOLIDAY_CLOSED."""
         if dt_et.weekday() >= 5:
             return "WEEKEND_OVERNIGHT"
+        if is_us_market_holiday(dt_et):
+            return "HOLIDAY_CLOSED"
         minutes = dt_et.hour * 60 + dt_et.minute
         if 9 * 60 + 30 <= minutes < 16 * 60:
             return "REGULAR"
@@ -453,7 +581,8 @@ class MarketDataFetcher:
             "mavol10_m": tick["mavol10_m"],
             "mavol20_m": tick["mavol20_m"],
             "timestamp_et": tick["timestamp_et"],
-            "is_fallback_data": bool(daily_df.attrs.get("is_fallback_data", False)),
+            "is_fallback_data": bool(daily_df.attrs.get("is_fallback_data", False))
+            or bool(tick.get("is_fallback_data", False)),
         }
 
     def get_multi_asset_context(self, force_refresh: bool = False) -> Dict[str, Dict[str, Any]]:
@@ -465,14 +594,17 @@ class MarketDataFetcher:
         results: Dict[str, Dict[str, Any]] = {}
         symbols = list(PEER_TICKERS.keys())
         try:
-            raw = yf.download(
-                symbols,
-                period="10d",
-                interval="1d",
-                group_by="ticker",
-                progress=False,
-                threads=True,
-                auto_adjust=False,
+            raw = _retry_call(
+                lambda: yf.download(
+                    symbols,
+                    period="10d",
+                    interval="1d",
+                    group_by="ticker",
+                    progress=False,
+                    threads=True,
+                    auto_adjust=False,
+                ),
+                "peer context download(10d)",
             )
             for sym, label in PEER_TICKERS.items():
                 try:
@@ -491,10 +623,11 @@ class MarketDataFetcher:
                             "change_5d_pct": round(chg_5d, 2),
                             "is_fallback_data": False,
                         }
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Peer context for %s unavailable: %s", sym, exc)
                     continue
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Multi-asset context download failed: %s", exc)
 
         defaults = {
             "NQ=F": (21250.0, 0.0, 0.0),
@@ -540,14 +673,17 @@ class MarketDataFetcher:
         panel: Dict[str, np.ndarray] = {}
         symbols = list(PEER_TICKERS.keys())
         try:
-            raw = yf.download(
-                symbols,
-                period=period,
-                interval="1d",
-                group_by="ticker",
-                progress=False,
-                threads=True,
-                auto_adjust=False,
+            raw = _retry_call(
+                lambda: yf.download(
+                    symbols,
+                    period=period,
+                    interval="1d",
+                    group_by="ticker",
+                    progress=False,
+                    threads=True,
+                    auto_adjust=False,
+                ),
+                f"peer panel download({period})",
             )
             for sym in symbols:
                 try:
@@ -560,10 +696,11 @@ class MarketDataFetcher:
                         union_idx = s.index.union(nvda_dates).sort_values()
                         aligned = s.reindex(union_idx).ffill().reindex(nvda_dates)
                         panel[sym] = aligned.values.astype(float)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Historical peer panel for %s unavailable: %s", sym, exc)
                     continue
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Historical peer panel download failed: %s", exc)
 
         return self._set_cache(key, panel)
 
@@ -594,8 +731,8 @@ class MarketDataFetcher:
                             "provider": str(provider or "Financial Wire"),
                         }
                     )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("%s news fetch failed: %s", self.symbol, exc)
 
         return self._set_cache(key, headlines)
 
