@@ -1,89 +1,89 @@
 {
-  "updated_at": "2026-12-31T09:01:49.771729+00:00",
+  "updated_at": "2026-12-31T20:34:33.214556+00:00",
   "current_calibration_state": {
-    "id": 378,
-    "updated_at": "2026-12-31T01:43:09.536566+00:00",
+    "id": 379,
+    "updated_at": "2026-12-31T20:34:31.940864+00:00",
     "step_type": "LIVE_ERROR_FINE_TUNE",
-    "bias_drift": -0.001401,
-    "vol_multiplier": 0.8952,
+    "bias_drift": -0.001323,
+    "vol_multiplier": 0.9131,
     "learning_rate": 0.045,
     "rolling_mae": 5.9,
     "rolling_mape": 4.15,
-    "directional_accuracy": 60.8,
+    "directional_accuracy": 60.9,
     "baseline_mae": 6.05,
-    "samples_evaluated": 2536,
-    "notes": "Causal live fine-tune (1 newly calibrated of 1 resolved, 1 resolved this run, residual -2.33%, EWMA \u03c3 5.31%): updated weights & bounded drift bias (-0.140%); vol_mult 0.8952 (live 68% cov 57.5% over 40); conformal q68 1.0072 / q95 2.1674.",
-    "q68_conformal": 1.0072,
-    "q95_conformal": 2.1674,
+    "samples_evaluated": 2537,
+    "notes": "Causal live fine-tune (1 newly calibrated of 1 resolved, 1 resolved this run, residual -0.67%, EWMA \u03c3 5.04%): updated weights & bounded drift bias (-0.132%); vol_mult 0.9131 (live 68% cov 57.5% over 40); conformal q68 1.0260 / q95 2.2139.",
+    "q68_conformal": 1.026,
+    "q95_conformal": 2.2139,
     "weights": {
-      "whale_institutional": 0.4114,
-      "overnight_premarket": 0.1886,
-      "sector_peers": 0.1053,
+      "whale_institutional": 0.4113,
+      "overnight_premarket": 0.1887,
+      "sector_peers": 0.1056,
       "macro_regime": 0.1958,
-      "technical_sentiment": 0.0988
+      "technical_sentiment": 0.0986
     }
   },
   "database_status": {
     "db_file": "nvda_tracker.db",
     "db_path": "data/nvda_tracker.db",
-    "db_size_kb": 1788.0,
+    "db_size_kb": 1800.0,
     "last_updated_at": "2026-11-08T14:02:34.716255+00:00",
     "history_window": "5Y (5-Year Walk-Forward Run \u00b7 2021\u20132026)",
     "date_range": {
       "start": "2021-11-08",
-      "end": "2026-12-30",
-      "trading_days": 1291,
+      "end": "2026-12-31",
+      "trading_days": 1292,
       "min_close_price": 11.23,
       "max_close_price": 239.24
     },
     "table_counts": {
       "historical_daily_prices": {
-        "rows": 1291,
+        "rows": 1292,
         "start_date": "2021-11-08",
-        "end_date": "2026-12-30"
-      },
-      "predictions": {
-        "rows": 2539,
-        "backtest_5y_rows": 2460,
-        "live_rows": 79,
-        "resolved_rows": 2537,
-        "calibrated_rows": 2537,
-        "start_date": "2021-12-14",
         "end_date": "2026-12-31"
       },
+      "predictions": {
+        "rows": 2541,
+        "backtest_5y_rows": 2460,
+        "live_rows": 81,
+        "resolved_rows": 2538,
+        "calibrated_rows": 2538,
+        "start_date": "2021-12-14",
+        "end_date": "2027-01-04"
+      },
       "model_calibration_state": {
-        "rows": 219,
+        "rows": 220,
         "latest_step_type": "LIVE_ERROR_FINE_TUNE",
-        "samples_evaluated": 2536
+        "samples_evaluated": 2537
       },
       "backtest_runs_audit": {
         "rows": 2
       },
       "whale_events": {
-        "rows": 407
+        "rows": 412
       },
       "price_snapshots": {
-        "rows": 148
+        "rows": 149
       },
       "factor_snapshots": {
-        "rows": 148
+        "rows": 149
       }
     },
     "change_delta": {
       "prev_history_window": "1Y Fetch / 40-Day Backtest (2026-09-11 to 2026-11-06)",
-      "new_history_window": "5Y Full Walk-Forward (2021-11-08 to 2026-12-30)",
+      "new_history_window": "5Y Full Walk-Forward (2021-11-08 to 2026-12-31)",
       "prev_daily_bars_stored": 0,
-      "new_daily_bars_stored": 1291,
+      "new_daily_bars_stored": 1292,
       "prev_predictions_count": 90,
-      "new_predictions_count": 2539,
-      "predictions_added": 2449,
+      "new_predictions_count": 2541,
+      "predictions_added": 2451,
       "prev_calibration_count": 13,
-      "new_calibration_count": 219,
-      "calibration_checkpoints_added": 206,
+      "new_calibration_count": 220,
+      "calibration_checkpoints_added": 207,
       "prev_samples_evaluated": 89,
-      "new_samples_evaluated": 2536,
+      "new_samples_evaluated": 2537,
       "prev_db_size_kb": 112.0,
-      "new_db_size_kb": 1788.0
+      "new_db_size_kb": 1800.0
     },
     "latest_5y_audit": {
       "id": 2,
@@ -226,29 +226,6 @@
         "sector_peers": 0.2,
         "macro_regime": 0.12,
         "technical_sentiment": 0.15
-      }
-    },
-    {
-      "id": 214,
-      "updated_at": "2023-05-31T00:00:00-04:00",
-      "step_type": "WARM_START_WALK_FORWARD",
-      "bias_drift": 0.002638,
-      "vol_multiplier": 0.9793,
-      "learning_rate": 0.045,
-      "rolling_mae": 0.9,
-      "rolling_mape": 2.2,
-      "directional_accuracy": 48.8,
-      "baseline_mae": 0.9,
-      "samples_evaluated": 736,
-      "notes": "5Y walk-forward through 2023-06-01: 30D MAE $0.90 (vs RW baseline $0.90), 5Y OOS MAPE 3.08%, Hit Rate 48.8%.",
-      "q68_conformal": 0.9729,
-      "q95_conformal": 1.85,
-      "weights": {
-        "whale_institutional": 0.3623,
-        "overnight_premarket": 0.23,
-        "sector_peers": 0.1508,
-        "macro_regime": 0.0913,
-        "technical_sentiment": 0.1655
       }
     },
     {
@@ -4021,6 +3998,29 @@
         "sector_peers": 0.1053,
         "macro_regime": 0.1958,
         "technical_sentiment": 0.0988
+      }
+    },
+    {
+      "id": 379,
+      "updated_at": "2026-12-31T20:34:31.940864+00:00",
+      "step_type": "LIVE_ERROR_FINE_TUNE",
+      "bias_drift": -0.001323,
+      "vol_multiplier": 0.9131,
+      "learning_rate": 0.045,
+      "rolling_mae": 5.9,
+      "rolling_mape": 4.15,
+      "directional_accuracy": 60.9,
+      "baseline_mae": 6.05,
+      "samples_evaluated": 2537,
+      "notes": "Causal live fine-tune (1 newly calibrated of 1 resolved, 1 resolved this run, residual -0.67%, EWMA \u03c3 5.04%): updated weights & bounded drift bias (-0.132%); vol_mult 0.9131 (live 68% cov 57.5% over 40); conformal q68 1.0260 / q95 2.2139.",
+      "q68_conformal": 1.026,
+      "q95_conformal": 2.2139,
+      "weights": {
+        "whale_institutional": 0.4113,
+        "overnight_premarket": 0.1887,
+        "sector_peers": 0.1056,
+        "macro_regime": 0.1958,
+        "technical_sentiment": 0.0986
       }
     }
   ],
