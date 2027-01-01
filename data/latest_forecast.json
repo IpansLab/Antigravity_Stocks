@@ -1,26 +1,26 @@
 {
-  "generated_at": "2027-01-01T09:26:11.811490+00:00",
+  "generated_at": "2027-01-01T20:54:08.442278+00:00",
   "symbol": "NVDA",
   "current_price": 134.85,
   "active_session": "HOLIDAY_CLOSED",
   "regular_change_pct": -1.33,
   "extended_change_pct": 0.0,
-  "composite_score": -0.1062,
+  "composite_score": -0.1019,
   "composite_label": "MODERATE BEARISH",
   "factor_scores": {
     "whale_institutional": 0.154,
     "overnight_premarket": -0.3217,
     "sector_peers": -0.6039,
     "macro_regime": -0.3197,
-    "technical_sentiment": 0.1855
+    "technical_sentiment": 0.2292
   },
   "short_term_horizons": {
     "overnight": {
       "title": "Overnight Market Session (20:00\u201304:00 ET)",
       "horizon_type": "OVERNIGHT",
       "base_price": 134.85,
-      "predicted_price": 134.64,
-      "predicted_change_dollars": -0.21,
+      "predicted_price": 134.65,
+      "predicted_change_dollars": -0.2,
       "predicted_return_pct": -0.15,
       "direction": "BEARISH",
       "low_68": 131.7,
@@ -47,24 +47,24 @@
       "title": "Full Session Close (16:00 ET)",
       "horizon_type": "DAILY_CLOSE",
       "base_price": 134.85,
-      "predicted_price": 134.33,
-      "predicted_change_dollars": -0.52,
-      "predicted_return_pct": -0.38,
+      "predicted_price": 134.35,
+      "predicted_change_dollars": -0.5,
+      "predicted_return_pct": -0.37,
       "direction": "BEARISH",
-      "low_68": 126.73,
-      "high_68": 142.39,
-      "low_95": 118.43,
-      "high_95": 152.37,
+      "low_68": 126.74,
+      "high_68": 142.4,
+      "low_95": 118.44,
+      "high_95": 152.39,
       "driver_summary": "Driven by full 5-factor calibrated composite score + intraday institutional VWAP flow."
     }
   },
   "one_week_forecast": {
     "horizon_trading_days": 5,
-    "end_of_week_target": 133.4,
-    "expected_weekly_return_pct": -1.07,
-    "expected_weekly_high": 147.48,
-    "expected_weekly_low": 121.42,
-    "weekly_bullish_probability_pct": 45.3,
+    "end_of_week_target": 133.44,
+    "expected_weekly_return_pct": -1.05,
+    "expected_weekly_high": 147.52,
+    "expected_weekly_low": 121.45,
+    "weekly_bullish_probability_pct": 45.4,
     "trend_regime": "MILD CONSOLIDATION / DIP",
     "timeline": [
       {
@@ -98,117 +98,117 @@
         "label": "D1 Close (Mon Jan 04)",
         "date": "2027-01-04",
         "session": "DAILY_CLOSE",
-        "median": 134.33,
-        "mean": 134.64,
-        "low_68": 127.72,
-        "high_68": 141.52,
-        "low_90": 123.79,
-        "high_90": 146.72,
-        "return_pct": -0.38
+        "median": 134.35,
+        "mean": 134.65,
+        "low_68": 127.73,
+        "high_68": 141.54,
+        "low_90": 123.8,
+        "high_90": 146.74,
+        "return_pct": -0.37
       },
       {
         "step": 3,
         "label": "D2 Open (Tue Jan 05)",
         "date": "2027-01-05",
         "session": "MARKET_OPEN",
-        "median": 134.06,
-        "mean": 134.54,
-        "low_68": 126.77,
-        "high_68": 142.44,
-        "low_90": 122.03,
-        "high_90": 148.06,
-        "return_pct": -0.59
+        "median": 134.07,
+        "mean": 134.55,
+        "low_68": 126.78,
+        "high_68": 142.46,
+        "low_90": 122.04,
+        "high_90": 148.07,
+        "return_pct": -0.58
       },
       {
         "step": 4,
         "label": "D2 Close (Tue Jan 05)",
         "date": "2027-01-05",
         "session": "DAILY_CLOSE",
-        "median": 134.15,
-        "mean": 134.42,
-        "low_68": 124.79,
-        "high_68": 144.03,
-        "low_90": 118.91,
-        "high_90": 150.99,
-        "return_pct": -0.52
+        "median": 134.17,
+        "mean": 134.44,
+        "low_68": 124.8,
+        "high_68": 144.05,
+        "low_90": 118.93,
+        "high_90": 151.01,
+        "return_pct": -0.5
       },
       {
         "step": 5,
         "label": "D3 Open (Wed Jan 06)",
         "date": "2027-01-06",
         "session": "MARKET_OPEN",
-        "median": 133.93,
-        "mean": 134.3,
-        "low_68": 124.24,
-        "high_68": 144.35,
-        "low_90": 117.7,
-        "high_90": 152.1,
-        "return_pct": -0.68
+        "median": 133.96,
+        "mean": 134.32,
+        "low_68": 124.26,
+        "high_68": 144.37,
+        "low_90": 117.72,
+        "high_90": 152.13,
+        "return_pct": -0.66
       },
       {
         "step": 6,
         "label": "D3 Close (Wed Jan 06)",
         "date": "2027-01-06",
         "session": "DAILY_CLOSE",
-        "median": 133.9,
-        "mean": 134.17,
-        "low_68": 122.66,
-        "high_68": 145.4,
-        "low_90": 116.35,
-        "high_90": 154.04,
-        "return_pct": -0.7
+        "median": 133.93,
+        "mean": 134.2,
+        "low_68": 122.69,
+        "high_68": 145.43,
+        "low_90": 116.38,
+        "high_90": 154.07,
+        "return_pct": -0.68
       },
       {
         "step": 7,
         "label": "D4 Open (Thu Jan 07)",
         "date": "2027-01-07",
         "session": "MARKET_OPEN",
-        "median": 133.47,
-        "mean": 134.3,
-        "low_68": 122.55,
-        "high_68": 146.12,
-        "low_90": 115.3,
-        "high_90": 155.28,
-        "return_pct": -1.03
+        "median": 133.49,
+        "mean": 134.33,
+        "low_68": 122.58,
+        "high_68": 146.15,
+        "low_90": 115.32,
+        "high_90": 155.32,
+        "return_pct": -1.01
       },
       {
         "step": 8,
         "label": "D4 Close (Thu Jan 07)",
         "date": "2027-01-07",
         "session": "DAILY_CLOSE",
-        "median": 133.35,
-        "mean": 134.18,
-        "low_68": 121.7,
-        "high_68": 146.88,
-        "low_90": 114.8,
-        "high_90": 155.93,
-        "return_pct": -1.11
+        "median": 133.38,
+        "mean": 134.21,
+        "low_68": 121.73,
+        "high_68": 146.91,
+        "low_90": 114.83,
+        "high_90": 155.97,
+        "return_pct": -1.09
       },
       {
         "step": 9,
         "label": "D5 Open (Fri Jan 08)",
         "date": "2027-01-08",
         "session": "MARKET_OPEN",
-        "median": 133.42,
-        "mean": 134.23,
-        "low_68": 121.37,
-        "high_68": 147.18,
-        "low_90": 114.13,
-        "high_90": 157.47,
-        "return_pct": -1.06
+        "median": 133.46,
+        "mean": 134.26,
+        "low_68": 121.4,
+        "high_68": 147.22,
+        "low_90": 114.15,
+        "high_90": 157.51,
+        "return_pct": -1.03
       },
       {
         "step": 10,
         "label": "D5 Close (Fri Jan 08)",
         "date": "2027-01-08",
         "session": "DAILY_CLOSE",
-        "median": 133.4,
-        "mean": 134.27,
-        "low_68": 121.09,
-        "high_68": 147.65,
-        "low_90": 112.85,
-        "high_90": 158.86,
-        "return_pct": -1.07
+        "median": 133.44,
+        "mean": 134.31,
+        "low_68": 121.13,
+        "high_68": 147.69,
+        "low_90": 112.88,
+        "high_90": 158.91,
+        "return_pct": -1.05
       }
     ],
     "daily_cards": [
@@ -217,55 +217,55 @@
         "date": "2027-01-04",
         "day_label": "Mon Jan 04",
         "predicted_open": 134.37,
-        "predicted_close": 134.33,
-        "expected_low_68": 127.72,
-        "expected_high_68": 141.52,
-        "cumulative_return_pct": -0.38,
+        "predicted_close": 134.35,
+        "expected_low_68": 127.73,
+        "expected_high_68": 141.54,
+        "cumulative_return_pct": -0.37,
         "bullish_prob_pct": 47.4
       },
       {
         "day_number": 2,
         "date": "2027-01-05",
         "day_label": "Tue Jan 05",
-        "predicted_open": 134.06,
-        "predicted_close": 134.15,
-        "expected_low_68": 124.79,
-        "expected_high_68": 144.03,
-        "cumulative_return_pct": -0.52,
+        "predicted_open": 134.07,
+        "predicted_close": 134.17,
+        "expected_low_68": 124.8,
+        "expected_high_68": 144.05,
+        "cumulative_return_pct": -0.5,
         "bullish_prob_pct": 46.9
       },
       {
         "day_number": 3,
         "date": "2027-01-06",
         "day_label": "Wed Jan 06",
-        "predicted_open": 133.93,
-        "predicted_close": 133.9,
-        "expected_low_68": 122.66,
-        "expected_high_68": 145.4,
-        "cumulative_return_pct": -0.7,
-        "bullish_prob_pct": 46.3
+        "predicted_open": 133.96,
+        "predicted_close": 133.93,
+        "expected_low_68": 122.69,
+        "expected_high_68": 145.43,
+        "cumulative_return_pct": -0.68,
+        "bullish_prob_pct": 46.4
       },
       {
         "day_number": 4,
         "date": "2027-01-07",
         "day_label": "Thu Jan 07",
-        "predicted_open": 133.47,
-        "predicted_close": 133.35,
-        "expected_low_68": 121.7,
-        "expected_high_68": 146.88,
-        "cumulative_return_pct": -1.11,
-        "bullish_prob_pct": 45.0
+        "predicted_open": 133.49,
+        "predicted_close": 133.38,
+        "expected_low_68": 121.73,
+        "expected_high_68": 146.91,
+        "cumulative_return_pct": -1.09,
+        "bullish_prob_pct": 45.1
       },
       {
         "day_number": 5,
         "date": "2027-01-08",
         "day_label": "Fri Jan 08",
-        "predicted_open": 133.42,
-        "predicted_close": 133.4,
-        "expected_low_68": 121.09,
-        "expected_high_68": 147.65,
-        "cumulative_return_pct": -1.07,
-        "bullish_prob_pct": 45.3
+        "predicted_open": 133.46,
+        "predicted_close": 133.44,
+        "expected_low_68": 121.13,
+        "expected_high_68": 147.69,
+        "cumulative_return_pct": -1.05,
+        "bullish_prob_pct": 45.4
       }
     ]
   },
@@ -287,17 +287,17 @@
     },
     "safest_entry": {
       "label": "Safest Entry Point (Maximum Margin of Safety)",
-      "entry_price": 123.33,
-      "discount_from_current_pct": -8.54,
+      "entry_price": 123.35,
+      "discount_from_current_pct": -8.53,
       "fill_probability_pct": 36.6,
       "best_timing_window": "Volatility Shakeout / Limit Order Resting Bid (5-Day GTC)",
       "conservative_target_price": 136.98,
-      "expected_gain_pct": 11.07,
-      "stop_loss_price": 114.04,
-      "max_drawdown_risk_pct": 7.53,
+      "expected_gain_pct": 11.05,
+      "stop_loss_price": 114.07,
+      "max_drawdown_risk_pct": 7.52,
       "reward_to_risk_ratio": 1.47,
       "margin_of_safety_score": 65,
-      "rationale": "Anchored at the 20th-percentile simulated weekly floor and below-spot structural support ($128.24 / Support POC $128.24). Offers a 65% post-fill rebound probability with tight downside risk (7.53% to stop)."
+      "rationale": "Anchored at the 20th-percentile simulated weekly floor and below-spot structural support ($128.24 / Support POC $128.24). Offers a 65% post-fill rebound probability with tight downside risk (7.52% to stop)."
     },
     "execution_plan": {
       "blended_average_entry": 129.36,
@@ -332,8 +332,8 @@
         {
           "tranche": "Tranche 3 \u2014 Safest Institutional Floor (25%)",
           "allocation_pct": 25,
-          "limit_price": 123.33,
-          "discount_pct": -8.54,
+          "limit_price": 123.35,
+          "discount_pct": -8.53,
           "fill_probability_pct": 36.6,
           "purpose": "High margin-of-safety bid sitting at deep institutional support / 20th-percentile weekly low."
         }
@@ -380,10 +380,10 @@
         "rows": 418
       },
       "price_snapshots": {
-        "rows": 151
+        "rows": 152
       },
       "factor_snapshots": {
-        "rows": 151
+        "rows": 152
       }
     },
     "change_delta": {
